@@ -40,8 +40,8 @@
 \large Proyecto 2 --- Análisis de Algoritmos II\\
 Escuela de Ingeniería de Sistemas y Computación, Universidad del Valle}
 \author{%
-  \textit{Integrante 1 --- código} \and \textit{Integrante 2 --- código} \and
-  \textit{Integrante 3 --- código} \and \textit{Integrante 4 --- código}}
+  Juan Felipe Palechor Manquillo (2270963) \and
+  Steven Fernando Aragon Alvarez (2418804)}
 \date{Diciembre de 2026}
 
 \begin{document}
@@ -50,7 +50,7 @@ Escuela de Ingeniería de Sistemas y Computación, Universidad del Valle}
 \begin{center}
 \textbf{Video de la sustentación:} \url{https://ENLACE-AL-VIDEO}
 \end{center}
-\pendiente{reemplazar los nombres y códigos de los integrantes y el enlace al video.}
+\pendiente{reemplazar el enlace al video.}
 
 \tableofcontents
 \newpage
@@ -385,13 +385,25 @@ ningún nodo abierto, y entonces el estado es \texttt{OPTIMAL\_SOLUTION}. \textb
 \textbf{HiGHS} (solvers MIP) aplican el B\&B con relajación lineal descrito arriba, mejorado
 con planos de corte y heurísticas.
 
+Las Figuras~\ref{fig:gist24} y~\ref{fig:gistgrande} muestran el árbol de Gecode en las
+dos instancias. En la de la sección 2.4, Gecode encuentra 14 soluciones, cada una
+estrictamente mejor que la anterior, hasta llegar a $\Pol=0.5$. Como al final no queda
+ningún nodo abierto, ese valor queda probado como óptimo; el árbol tiene 87 nodos, frente a
+los 23 del B\&B con relajación lineal de la Figura~\ref{fig:arbol24}, porque la propagación
+no da una cota tan informada como el LP. En \texttt{Polarizada\_n50\_m5} el mismo método
+también prueba el óptimo ($\Pol=16$), pero necesita cerca de 2.97 millones de nodos y llega a
+profundidad 99: Gecode ramifica variable por variable y casi todas las ramas fallan una a
+una. Ese crecimiento explica por qué Gecode deja de probar la optimalidad desde $n=60$ en la
+Tabla~\ref{tab:mzn}, mientras que los solvers MIP no tienen ese problema.
+
 \IfFileExists{figuras/gist_ejemplo24.png}{%
 \begin{figure}[H]\centering
 \includegraphics[width=.9\linewidth]{figuras/gist_ejemplo24.png}
 \caption{Árbol de búsqueda de Gecode (visualizador Gist de MiniZinc) para la instancia de la
-sección 2.4. Círculos azules: nodos de ramificación; cuadros rojos: fallos (podas por
-propagación o por la cota); rombos verdes: soluciones; triángulos: subárboles
-colapsados.}
+sección 2.4: 87 nodos (43 de ramificación, 30 fallos y 14 soluciones), profundidad 13 y
+ningún nodo abierto. Círculos azules: nodos de ramificación; cuadros rojos: fallos (podas por
+propagación o por la cota); rombos: soluciones (el naranja es el nodo seleccionado en
+Gist).}\label{fig:gist24}
 \end{figure}}{\pendiente{generar \texttt{DatosProyecto.dzn} desde \texttt{DatosProyecto/EjemploEnunciado.mpl} (con
 \texttt{convertir\_mpl.py} o con el botón de la interfaz), abrir \texttt{Proyecto.mzn} y ese \texttt{.dzn} en el
 MiniZinc IDE, elegir el solver \emph{Gecode Gist}, ejecutar, expandir el árbol
@@ -401,9 +413,10 @@ MiniZinc IDE, elegir el solver \emph{Gecode Gist}, ejecutar, expandir el árbol
 \IfFileExists{figuras/gist_grande.png}{%
 \begin{figure}[H]\centering
 \includegraphics[width=.9\linewidth]{figuras/gist_grande.png}
-\caption{Árbol de Gecode Gist para una instancia mayor (\texttt{Polarizada\_n50\_m5}). Al
-crecer $n$ y $m$, la mayoría de los subárboles se cierran por la cota antes de llegar a las
-hojas.}
+\caption{Árbol de Gecode Gist para una instancia mayor (\texttt{Polarizada\_n50\_m5}):
+cerca de 2.97 millones de nodos (1\,483\,949 de ramificación, 1\,483\,939 fallos y 11
+soluciones), profundidad 99 y ningún nodo abierto. Los triángulos rojos son subárboles en
+los que todas las hojas fallaron, y Gist los muestra colapsados.}\label{fig:gistgrande}
 \end{figure}}{\pendiente{repetir con \texttt{DatosProyecto/Polarizada\_n50\_m5.mpl} (convertirla a
 \texttt{.dzn} con \texttt{convertir\_mpl.py}) y guardar \texttt{Informe/figuras/gist\_grande.png};
 describir en una frase cuántos nodos, fallos y soluciones muestra Gist (barra de estado).}}
@@ -429,9 +442,69 @@ describir en una frase cuántos nodos, fallos y soluciones muestra Gist (barra d
   pero $maxM$ ajustado, así que la restricción activa es la de movimientos. Cada una trae su
   salida esperada en un archivo \texttt{.txt}.
 \end{itemize}
-\pendiente{agregar a \texttt{DatosProyecto} las instancias publicadas en el Campus
-(\texttt{MinPol*.mpl}) con sus salidas y volver a ejecutar las pruebas; las tablas se
-actualizan solas.}
+
+\subsection{Batería del Campus}
+Las 30 instancias publicadas en el Campus (\texttt{MinPol1}--\texttt{MinPol30}, con
+$n\le200$ y $m\le20$) se entregan como archivos \texttt{.dzn}. Se convirtieron al formato
+\texttt{.mpl} con \texttt{dzn\_a\_mpl.py}, que copia los números tal como están escritos, y
+quedaron en \texttt{DatosProyecto/Campus}. Allí también está \texttt{Prueba31}, un caso más
+grande ($n=1000$, $m=20$) que no trae valor de referencia. Los archivos usan nombres
+distintos para algunos parámetros (la matriz de costos es \texttt{costo}, \texttt{c} o
+\texttt{C}, y los movimientos \texttt{MaxMovs} o \texttt{maxM}); el conversor los reconoce todos.
+La Tabla~\ref{tab:campus} compara el óptimo obtenido con el valor del profesor y muestra el
+tiempo de cada solver (límite de 60\,s).
+
+\begin{scriptsize}\setlength{\tabcolsep}{3pt}
+\begin{longtable}{lrrrrc*{4}{r}}
+\caption{Batería del Campus. ``Profesor'' es el valor publicado y ``Obtenido'' es el óptimo
+probado por COIN-BC y HiGHS (coinciden en las 31). Tiempos en segundos; $^\dagger$: se
+alcanzó el límite de 60\,s y se muestra la mejor polarización encontrada, sin probar su
+optimalidad; ``--'': sin solución.}\label{tab:campus}\\
+\toprule
+Instancia & $n$ & $m$ & Profesor & Obtenido & Dif. & Gecode & CP-SAT & COIN-BC & HiGHS\\\midrule
+\endfirsthead
+\toprule
+Instancia & $n$ & $m$ & Profesor & Obtenido & Dif. & Gecode & CP-SAT & COIN-BC & HiGHS\\\midrule
+\endhead
+\tablainput{tabla_campus.tex}
+\bottomrule
+\end{longtable}
+\end{scriptsize}
+
+\textbf{Coincidencia con el profesor.} En 22 de las 30 instancias el valor es idéntico. En
+otras seis (\texttt{MinPol10, 14, 17, 18, 20, 21}) difiere en una milésima. Con los
+datos de los archivos, nuestro valor es exacto (se calcula con fracciones; el de
+\texttt{MinPol10} es exactamente $9.687$) y lo prueban los cuatro solvers. En esas instancias
+el presupuesto no está ajustado (en \texttt{MinPol10} se usan $5.59$ de $5.85$), así que la
+diferencia no se explica por una tolerancia numérica en $ct$. Suponemos que viene de cómo se
+calculó la tabla, por ejemplo con datos de más decimales que los publicados, pero no pudimos
+verificarlo.
+
+\textbf{Dos instancias con valor menor al publicado.} En \texttt{MinPol28} obtenemos
+$10.468$ y en \texttt{MinPol29} obtenemos $22.5$, frente a $14.683$ y $29.999$ en la tabla.
+Todos los solvers que prueban el óptimo coinciden en ese valor (los cuatro en
+\texttt{MinPol28}; CP-SAT, COIN-BC y HiGHS en \texttt{MinPol29}), y \texttt{verificacion.py} confirma que
+las soluciones cumplen todas las restricciones del enunciado. Cualquiera puede comprobar la
+de \texttt{MinPol29}: mover 15 personas de la opinión 1 a la 3 cuesta
+$15\cdot1.202\cdot(1+20/100)=21.636\le60.02$ y usa $15\cdot2=30\le30$ movimientos; la
+población pasa de $(20,20,20,20,20)$ a $(5,20,35,20,20)$, la mediana sigue en $0.5$ y
+$\Pol=5\cdot0.5+20\cdot0.25+20\cdot0.25+20\cdot0.5=22.5<30$. En \texttt{MinPol28} la
+solución es mover 13 personas de la opinión 1 a la 3 y 5 de la 5 a la 4 (costo $35.42\le40.44$,
+31 de 31 movimientos). Estas dos son las únicas instancias de la batería con la población
+inicial uniforme, $(20,20,20,20,20)$. Para buscar la causa se probaron otras lecturas del
+enunciado: cobrar $ce_j$ en todo movimiento (da $14.102$ y $27.75$), aceptar un pequeño exceso
+sobre $ct$, y recorrer todos los valores de $maxM$ y varios de $ct$. Ninguna reproduce los
+valores publicados, así que no pudimos determinar por qué la tabla es mayor; solo se conoce
+el valor del profesor, no su solución.
+
+\textbf{Dificultad para cada solver.} COIN-BC y HiGHS prueban el óptimo de las 31 instancias
+en menos de 2\,s. De las 31, CP-SAT prueba 29 (le faltan \texttt{MinPol13} y
+\texttt{Prueba31}) y Gecode 24. Las de la batería del Campus que Gecode no alcanza a probar
+en 60\,s son las de $m\ge10$ (\texttt{MinPol11--14, 19}) y \texttt{MinPol29}. En
+\texttt{Prueba31}, Gecode ni siquiera arranca: los costos se escalan por $10^6$ para que sean
+enteros exactos y el presupuesto escalado, $5\,000\,540\,000$, no cabe en los enteros de
+32 bits de Gecode. Es una limitación de ese solver con estos datos y no del modelo; los
+otros tres lo manejan sin problema.
 
 \subsection{Validación de la formulación}
 \begin{enumerate}

@@ -12,6 +12,8 @@ Contenido de la entrega
       EjemploEnunciado.mpl      Ejemplo de la sección 2.4 (óptimo 0.5).
       Ejemplo22_adaptado.mpl    Ejemplo de la sección 2.2 completado con v y ce.
       Uniforme_*, Polarizada_*, Desordenada_*   Batería de escalabilidad.
+      Campus/                   Batería publicada en el Campus (MinPol1-30, Prueba31) en .mpl,
+                                con referencias_campus.csv (valor publicado de cada una).
       referencias_highs.csv     Óptimo de referencia de cada instancia.
   MisInstancias/            Las 5 instancias propias para retar a otros grupos.
       MiInstanciaK_*.mpl        Entrada.
@@ -25,6 +27,7 @@ Contenido de la entrega
       verificacion.py           Verifica una solución con aritmética exacta.
       ejecutar_pruebas.py       Corre la batería de pruebas y genera tablas.
       generar_instancias.py     Genera las instancias (semillas fijas).
+      dzn_a_mpl.py              Convierte los .dzn del Campus al formato .mpl.
       referencia_milp.py        Solver de referencia independiente (opcional).
 
 Requisitos

@@ -1,87 +1,103 @@
-MinPol — base del Proyecto 2 de Análisis de Algoritmos II
+MinPol — Minimizar la polarización de una población
+Proyecto 2 de Análisis de Algoritmos II, Universidad del Valle
 
-Archivos de esta base
+Contenido de la entrega
 
-  Proyecto.mzn                         Modelo genérico de optimización.
-  ProyectoGUIFuentes/convertir_mpl.py   Valida la entrada y genera un archivo .dzn.
-  DatosProyecto/EjemploEnunciado.mpl     Ejemplo de 20 personas de la sección 2.4.
+  Readme.txt                Este archivo.
+  Informe.pdf               Informe: modelo formal, implementación, análisis de
+                            Branch and Bound, pruebas, análisis y conclusiones.
+                            Incluye el enlace al video.
+  Proyecto.mzn              Modelo genérico en MiniZinc.
+  DatosProyecto/            Instancias con que se probó el modelo (.mpl).
+      EjemploEnunciado.mpl      Ejemplo de la sección 2.4 (óptimo 0.5).
+      Ejemplo22_adaptado.mpl    Ejemplo de la sección 2.2 completado con v y ce.
+      Uniforme_*, Polarizada_*, Desordenada_*   Batería de escalabilidad.
+      referencias_highs.csv     Óptimo de referencia de cada instancia.
+  MisInstancias/            Las 5 instancias propias para retar a otros grupos.
+      MiInstanciaK_*.mpl        Entrada.
+      MiInstanciaK_*.txt        Salida esperada: polarización óptima, costo,
+                                movimientos y una matriz x óptima.
+      referencias_highs.csv     Resumen de las salidas esperadas.
+  ProyectoGUIFuentes/       Fuentes de la interfaz gráfica y herramientas:
+      interfaz.py               Interfaz gráfica (Tkinter).
+      convertir_mpl.py          Valida un .mpl y lo convierte a .dzn.
+      ejecutor.py               Ejecuta MiniZinc y lee su salida JSON.
+      verificacion.py           Verifica una solución con aritmética exacta.
+      ejecutar_pruebas.py       Corre la batería de pruebas y genera tablas.
+      generar_instancias.py     Genera las instancias (semillas fijas).
+      referencia_milp.py        Solver de referencia independiente (opcional).
 
-Ejecución desde la carpeta del proyecto
+Requisitos
 
-  Requisitos: Python 3.9 o posterior y MiniZinc con Gecode disponibles en PATH.
-  En Windows se puede usar py en lugar de python si se instaló ese lanzador.
+  - Python 3.9 o posterior con Tkinter (incluido en el instalador oficial de
+    Python para Windows y macOS; en Linux: paquete python3-tk).
+  - MiniZinc 2.6 o posterior con el solver Gecode (incluido en el paquete
+    "MiniZinc IDE bundle"). La interfaz busca el ejecutable en el PATH y en
+    las carpetas de instalación habituales; si no lo encuentra, el botón
+    "Ubicar MiniZinc…" permite indicarlo. También se puede definir la
+    variable de entorno MINIZINC con la ruta del ejecutable.
+  - Solo para referencia_milp.py: scipy y numpy (pip install scipy).
+
+Ejecutar la interfaz gráfica (desde la carpeta del proyecto)
+
+  python ProyectoGUIFuentes/interfaz.py
+  python ProyectoGUIFuentes/interfaz.py DatosProyecto/EjemploEnunciado.mpl
+
+  En Windows se puede usar py en lugar de python.
+
+  1. Cargue un archivo con "Abrir .mpl…" o configure los datos en las
+     tablas (cambie m y pulse "Redimensionar tablas").
+  2. Elija el solver (Gecode por defecto; COIN-BC o HiGHS son solvers MIP)
+     y el límite de tiempo en segundos (0 = sin límite).
+  3. Pulse "Ejecutar modelo". La interfaz escribe DatosProyecto.dzn en la
+     carpeta del proyecto, ejecuta Proyecto.mzn y muestra:
+       - el estado (óptimo probado o solución sin probar optimalidad),
+       - la polarización inicial y final, y la mediana final,
+       - el costo usado frente a ct y los movimientos frente a maxM,
+       - la verificación independiente de cada restricción (✔ / ✘),
+       - la lista de esfuerzos, la matriz x y la gráfica de distribución.
+     La pestaña "Detalle de MiniZinc" muestra el comando, las estadísticas
+     del solver y el contenido de DatosProyecto.dzn.
+
+Ejecutar el modelo por línea de comandos
 
   python ProyectoGUIFuentes/convertir_mpl.py DatosProyecto/EjemploEnunciado.mpl
-  minizinc --solver gecode --json-stream Proyecto.mzn DatosProyecto.dzn
+  minizinc --solver gecode Proyecto.mzn DatosProyecto.dzn
 
-  El conversor escribe DatosProyecto.dzn por defecto. Con -o se puede indicar
-  otra ruta para conservar varias instancias. MiniZinc muestra el estado
-  OPTIMAL_SOLUTION cuando ha probado que la solución es óptima.
+  Para la instancia de ejemplo se obtiene polarización 0.5, costo 19.2 de 20
+  y 14 movimientos de 18 (OPTIMAL_SOLUTION). Puede haber matrices óptimas
+  distintas con la misma polarización.
 
-  Para el ejemplo se obtiene polarización 0.5, costo 19.2 sobre 20 y
-  14 movimientos sobre 18. Puede haber matrices óptimas distintas.
+  La salida es un objeto JSON: costo_escalado / escala_costos es el costo
+  real y polarizacion_escalada / escala_opiniones es la polarización real.
 
-Decisiones del modelo
+Ejecutar la batería de pruebas
 
-  x[i,j] cuenta cambios efectivamente realizados. Las personas que permanecen
-  en su opinión se deducen de la población inicial menos las salidas, y
-  x[i,i] es cero. No se vuelven a mover las personas que llegan de otra opinión.
+  python ProyectoGUIFuentes/ejecutar_pruebas.py DatosProyecto MisInstancias --solvers gecode cbc --limite 120 --referencias DatosProyecto/referencias_highs.csv MisInstancias/referencias_highs.csv
+  python Informe/graficas.py        (requiere matplotlib)
 
-  El costo unitario es c[i,j]*(1 + p[i]/n) y, si p[j] era cero, se suma
-  el recargo ce[j] por persona. El conversor usa fracciones exactas y guarda
-  costos y valores de opinión con dos escalas enteras independientes. En
-  instancias de mucha precisión, los límites enteros dependen del solver.
+  Escribe Resultados/resultados.csv, .md y .tex con el estado, la
+  polarización, el costo, los movimientos, el tiempo, los nodos, si la
+  solución pasó la verificación y si coincide con la salida esperada.
+  Si un solver no respeta el límite de tiempo, el script lo detiene 15 s
+  después del límite y conserva la mejor solución encontrada.
 
-  Ordenando las opiniones por su valor, cada corte k separa dos valores
-  consecutivos por una distancia delta. Si A personas quedan a la izquierda
-  del corte, su aporte a la polarización es delta*min(A, n-A). Se suman
-  todos los cortes. Esto equivale a sumar las distancias a la mediana,
-  incluso con una población par o con valores de opinión repetidos.
-  El modelo expresa el mínimo de cada corte con una variable binaria y
-  restricciones lineales. Para contar movimientos se usan los índices del
-  archivo original, según |i-j|.
+  Los resultados del informe se obtuvieron con un límite de 120 s, una
+  carpeta por solver (--salida Resultados/gecode, ...) unidas con:
 
-Integración con la interfaz gráfica
+  python ProyectoGUIFuentes/ejecutar_pruebas.py Resultados/gecode Resultados/cp-sat Resultados/cbc Resultados/highs --unir --salida Resultados --referencias DatosProyecto/referencias_highs.csv MisInstancias/referencias_highs.csv
 
-  convertir_mpl.leer_mpl(texto) devuelve la instancia validada o lanza
-  ValueError. convertir_mpl.generar_dzn(instancia) devuelve el texto que se
-  debe escribir en DatosProyecto.dzn.
+Decisiones del modelo (detalle en el informe)
 
-  Con --json-stream, MiniZinc emite un objeto JSON por línea. En un evento
-  de tipo solution, output.default contiene el JSON de la solución. Ese
-  objeto contiene x, población final, movimientos y su límite. Dividir
-  costo_escalado y presupuesto_escalado por escala_costos, y dividir
-  polarizacion_escalada por escala_opiniones. Revisar el evento de estado
-  para distinguir un óptimo probado de una solución obtenida con límite
-  de tiempo.
-
-Pendientes para completar el proyecto
-
-  [ ] Interfaz gráfica en ProyectoGUIFuentes. Permitir cargar un .mpl o
-      configurar los datos. El botón de ejecución debe generar
-      DatosProyecto.dzn, ejecutar Proyecto.mzn y mostrar la matriz de
-      cambios, la distribución final, la polarización y el cumplimiento
-      de los límites de presupuesto y movimientos.
-
-  [ ] Pruebas oficiales. Conseguir del Campus los 30 archivos MinPol*.mpl,
-      ejecutarlos y comparar sus resultados con los valores de referencia.
-      Guardar en DatosProyecto los datos usados para las pruebas.
-
-  [ ] Instancias propias. Crear las 5 entradas en MisInstancias e incluir
-      para cada una su óptimo o el valor de la mejor solución encontrada.
-
-  [ ] Informe.pdf. Formalizar parámetros, variables, restricciones y
-      función objetivo. Mostrar tres soluciones factibles del ejemplo
-      de la sección 2.4 y justificar el óptimo. Explicar Branch and Bound
-      con un caso pequeño paso a paso y con un árbol de una instancia mayor
-      en el visualizador de MiniZinc. Incluir la tabla de pruebas, analizar
-      eficiencia, optimalidad y limitaciones, y añadir conclusiones.
-
-  [ ] Video y sustentación. Grabar un video de hasta 15 minutos con ambos
-      integrantes, explicar el modelo y las decisiones de implementación,
-      y mostrar dos configuraciones desde la interfaz. Añadir el enlace
-      al informe y preparar la sustentación.
-
-  [ ] Empaquetado final. Actualizar este Readme.txt con los pasos para
-      ejecutar la interfaz y preparar el ZIP de entrega con los códigos
-      de los integrantes y la estructura que pide el enunciado.
+  - x[i,j] cuenta cambios efectivos de i a j; x[i,i] = 0 y cada persona se
+    mueve a lo sumo una vez.
+  - Costo unitario: c[i,j]*(1 + p[i]/n), más ce[j] si p[j] era 0 al inicio.
+    El conversor usa fracciones exactas y escala costos y valores de opinión
+    a enteros, así que no hay errores de redondeo.
+  - La polarización se calcula ordenando las opiniones por valor: cada corte
+    k entre dos valores consecutivos aporta separacion[k] * min(A, n-A),
+    donde A es el número de personas a su izquierda. Es igual a la suma de
+    distancias a la mediana (n par o impar, valores repetidos o
+    desordenados). El mínimo se linealiza con una binaria por corte, así que
+    el modelo es un programa lineal entero.
+  - Los movimientos se cuentan con los índices originales del archivo, |i-j|.

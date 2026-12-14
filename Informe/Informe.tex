@@ -1,0 +1,606 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[spanish,es-noshorthands,es-tabla,es-nodecimaldot]{babel}
+\usepackage{fontspec}
+\usepackage{rotating}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,longtable,array}
+\usepackage{graphicx}
+\usepackage[table]{xcolor}
+\usepackage{forest}
+\usepackage{adjustbox}
+\makeatletter\newcommand\tablainput[1]{\@@input #1 }\makeatother
+\usepackage{caption}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!60!black,citecolor=blue!50!black}
+
+\newtheorem{proposicion}{Proposición}
+\setlist{itemsep=2pt}
+\setlength{\parskip}{4pt}
+
+% Recuadro para lo que falta completar antes de entregar.
+\newcommand{\pendiente}[1]{\par\noindent\colorbox{yellow!35}{\parbox{\dimexpr\linewidth-2\fboxsep}{\small\textbf{Pendiente:} #1}}\par}
+
+% Estilos de los árboles de Branch and Bound
+\forestset{
+  bnb/.style={for tree={draw, rounded corners=2pt, align=center, font=\footnotesize,
+     inner sep=2pt, l sep=9mm, s sep=3mm, edge={-latex}}},
+  rama/.style={fill=blue!8},
+  entera/.style={fill=green!25, line width=1pt},
+  infac/.style={fill=red!12},
+  poda/.style={fill=orange!20},
+}
+
+\newcommand{\Pol}{\operatorname{Pol}}
+\newcommand{\med}{\operatorname{mediana}}
+
+\title{\textbf{El Problema de Minimizar la Polarización (MinPol)}\\[4pt]
+\large Proyecto 2 --- Análisis de Algoritmos II\\
+Escuela de Ingeniería de Sistemas y Computación, Universidad del Valle}
+\author{%
+  \textit{Integrante 1 --- código} \and \textit{Integrante 2 --- código} \and
+  \textit{Integrante 3 --- código} \and \textit{Integrante 4 --- código}}
+\date{Diciembre de 2026}
+
+\begin{document}
+\maketitle
+
+\begin{center}
+\textbf{Video de la sustentación:} \url{https://ENLACE-AL-VIDEO}
+\end{center}
+\pendiente{reemplazar los nombres y códigos de los integrantes y el enlace al video.}
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{Introducción}
+%=====================================================================
+Una población de $n$ personas se reparte entre $m$ opiniones, cada una con un valor
+$v_i\in[0,1]$. La polarización de una distribución $p$ se mide como
+\[
+  \Pol(p,v)=\sum_{i=1}^{m} p_i\,\lvert v_i-\med(p,v)\rvert ,
+\]
+es decir, la suma de las distancias de cada persona a la opinión mediana. Se pueden hacer
+\emph{esfuerzos}, que consisten en mover $x_{ij}$ personas de la opinión $i$ a la $j$. Cada
+esfuerzo tiene un costo, y el costo total no puede superar $ct$. Además, el número total de
+movimientos (mover una persona de $i$ a $j$ cuenta $|j-i|$) no puede superar $maxM$. El
+objetivo es decidir los esfuerzos que dejan a la población lo menos polarizada posible.
+
+Este informe presenta el modelo de optimización (parámetros, variables, restricciones y
+función objetivo) y su implementación en MiniZinc (\texttt{Proyecto.mzn}). También presenta
+la interfaz gráfica, el análisis del mecanismo de \emph{Branch and Bound} sobre ejemplos
+pequeños y grandes, la batería de pruebas, el análisis de resultados y las conclusiones.
+
+%=====================================================================
+\section{¿Entendimos el problema? (sección 2.4 del enunciado)}
+%=====================================================================
+La instancia tiene $n=20$, $m=5$, $p=(12,4,0,4,0)$, $v=(0,0.25,0.5,0.75,1)$,
+$ce=(1,2,1,1,3)$, $ct=20$ y $maxM=18$. El costo de mover \emph{una} persona de $i$ a $j$ es
+$c_{ij}(1+p_i/n)$, más $ce_j$ si la opinión $j$ estaba vacía al inicio ($p_3=p_5=0$). Con los
+factores $1+p_i/n=(1.6,\,1.2,\,1,\,1.2,\,1)$ se obtiene la matriz de costos unitarios
+$\hat c_{ij}$ de la Tabla~\ref{tab:unit}.
+
+\begin{table}[H]\centering\small
+\caption{Costo unitario $\hat c_{ij}$ de la instancia de la sección 2.4 (fila: origen, columna: destino).}\label{tab:unit}
+\begin{tabular}{c|ccccc}
+\toprule
+ & op.1 & op.2 & op.3 & op.4 & op.5\\\midrule
+op.1 & 0 & 3.2 & 7.4 & 8 & 14.2\\
+op.2 & 1.2 & 0 & 4.6 & 4.8 & 10.2\\
+op.3 & 3 & 2 & 0 & 2 & 7\\
+op.4 & 4.8 & 2.4 & 2.2 & 0 & 5.4\\
+op.5 & 8 & 5 & 4 & 2 & 0\\\bottomrule
+\end{tabular}
+\end{table}
+
+Al inicio la mediana es $0$: las posiciones 10 y 11 de la población ordenada están en la
+opinión 1, que tiene 12 personas. La polarización inicial es $4\cdot0.25+4\cdot0.75=4$. La
+Tabla~\ref{tab:sol24} muestra cuatro salidas que cumplen todas las restricciones.
+
+\begin{table}[H]\centering\small
+\caption{Salidas factibles para la instancia de la sección 2.4.}\label{tab:sol24}
+\begin{tabular}{llcccc}
+\toprule
+ & Esfuerzos ($x_{ij}>0$) & Población final & Costo & Movs. & $\Pol$\\\midrule
+S1 & $x_{42}=4$ & $(12,8,0,0,0)$ & $4\cdot2.4=9.6$ & 8 & $8\cdot0.25=2$\\
+S2 & $x_{21}=4,\;x_{41}=2$ & $(18,0,0,2,0)$ & $4.8+9.6=14.4$ & 10 & $2\cdot0.75=1.5$\\
+S3 & $x_{21}=4,\;x_{42}=4$ & $(16,4,0,0,0)$ & $4.8+9.6=14.4$ & 12 & $4\cdot0.25=1$\\
+S4 & $x_{21}=4,\;x_{41}=2,\;x_{42}=2$ & $(18,2,0,0,0)$ & $4.8+9.6+4.8=19.2$ & 14 & $2\cdot0.25=\mathbf{0.5}$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+En todas, la mediana final sigue siendo $0$. \textbf{S4 es óptima.} El modelo la encuentra y
+prueba su optimalidad (sección~\ref{sec:bnb}), y también se puede justificar a mano. Como los
+valores son múltiplos de $0.25$, una polarización menor que $0.5$ solo puede ser $0$ o $0.25$:
+\begin{itemize}
+  \item $\Pol=0$ exige consenso. Llevar a todos a la opinión 1 cuesta, como mínimo,
+  $4\cdot1.2+4\cdot4.8=24>20$. Llevarlos a cualquier otra opinión obliga a mover al menos 12
+  personas desde la opinión 1, a un costo mínimo de $12\cdot3.2>20$.
+  \item $\Pol=0.25$ exige 19 personas en la mediana y una sola a distancia $0.25$. Con la
+  mediana en otra opinión habría que mover al menos 11 personas desde la opinión 1, lo que
+  es demasiado caro. Por tanto debe ser $(19,1,0,0,0)$. Si la persona de la opinión 2 es una de
+  las originales, el costo es $3\cdot1.2+4\cdot4.8=22.8$. Si viene de la opinión 4, el costo es
+  $4\cdot1.2+3\cdot4.8+2.4=21.6$. Ambos superan $ct=20$.
+\end{itemize}
+Por tanto, $0.5$ es el valor óptimo.
+
+\textbf{Observación sobre el ejemplo de la sección 2.2.} Con la fórmula completa de costo, la
+solución que propone el enunciado (mover 2 personas de la opinión 3 a la 1) cuesta
+$2\cdot4\cdot(1+2/10)=9.6>9$, así que no es factible. Esa instancia, completada con
+$v=(0,0.5,1)$ y $ce=(0,0,0)$, se usa en la sección~\ref{sec:bnb-peq} para ilustrar
+\emph{Branch and Bound}. Su óptimo es $0.5$.
+
+%=====================================================================
+\section{Modelo de optimización}\label{sec:modelo}
+%=====================================================================
+\subsection{Parámetros}
+\begin{longtable}{p{3.2cm}p{11.5cm}}
+\toprule
+Parámetro & Significado\\\midrule
+$n\in\mathbb N$ & número de personas.\\
+$m\in\mathbb N$ & número de opiniones; $O=\{1,\dots,m\}$.\\
+$p_i\in\{0..n\}$ & personas con opinión inicial $i$, con $\sum_i p_i=n$.\\
+$v_i\in[0,1]$ & valor de la opinión $i$.\\
+$c_{ij}\in\mathbb R^+$ & costo base de mover una persona de $i$ a $j$, con $c_{ii}=0$.\\
+$ce_j\in\mathbb R^+$ & costo extra por persona si la opinión $j$ estaba vacía al inicio ($p_j=0$).\\
+$ct\in\mathbb R^+$ & costo total máximo permitido.\\
+$maxM\in\mathbb N^+$ & número máximo de movimientos.\\\midrule
+\multicolumn{2}{l}{\textit{Parámetros derivados (se calculan a partir de la entrada)}}\\\midrule
+$\hat c_{ij}$ & costo de mover \emph{una} persona de $i$ a $j$:
+  $\hat c_{ij}=c_{ij}\,(1+p_i/n)+ce_j\cdot[p_j=0]$ si $i\neq j$, y $\hat c_{ii}=0$.
+  El costo de mover $x$ personas es $\hat c_{ij}\,x$, tal como define el enunciado.\\
+$\sigma$ & permutación de $O$ que ordena las opiniones por valor:
+  $v_{\sigma(1)}\le v_{\sigma(2)}\le\dots\le v_{\sigma(m)}$.\\
+$\delta_k$ & separación entre valores consecutivos del orden:
+  $\delta_k=v_{\sigma(k+1)}-v_{\sigma(k)}\ge0$, para $k\in K=\{1,\dots,m-1\}$.\\
+\bottomrule
+\end{longtable}
+
+\subsection{Variables}
+\begin{longtable}{p{4.3cm}p{10.4cm}}
+\toprule
+Variable & Significado\\\midrule
+$x_{ij}\in\{0..n\}$ & \textbf{decisión}: personas que pasan de la opinión $i$ a la $j$ ($i,j\in O$).\\
+$q_i\in\{0..n\}$ & población final de la opinión $i$ (auxiliar, determinada por $x$).\\
+$A_k\in\{0..n\}$, $k=0..m$ & personas en las $k$ opiniones de menor valor (acumulado).\\
+$\ell_k\in\{0..\lfloor n/2\rfloor\}$ & personas del lado menor del corte $k$: $\ell_k=\min(A_k,\,n-A_k)$.\\
+$b_k\in\{0,1\}$ & 1 si el lado izquierdo del corte $k$ es el menor (la mediana está a la derecha).\\
+\bottomrule
+\end{longtable}
+
+\subsection{Restricciones}
+\begin{align}
+  & x_{ii}=0 && \forall i\in O \tag{R1}\\
+  & \textstyle\sum_{j\in O} x_{ij}\le p_i && \forall i\in O \tag{R2}\\
+  & q_i=p_i-\textstyle\sum_{j} x_{ij}+\sum_{j} x_{ji} && \forall i\in O \tag{R3}\\
+  & \textstyle\sum_{i,j\in O}\hat c_{ij}\,x_{ij}\le ct && \tag{R4}\\
+  & \textstyle\sum_{i,j\in O}|i-j|\,x_{ij}\le maxM && \tag{R5}\\
+  & A_0=0,\quad A_k=A_{k-1}+q_{\sigma(k)}\ (k=1..m),\quad A_m=n && \tag{R6}\\
+  & \ell_k\le A_k,\quad \ell_k\le n-A_k && \forall k\in K \tag{R7a}\\
+  & \ell_k\ge A_k-n(1-b_k),\quad \ell_k\ge n-A_k-n\,b_k && \forall k\in K \tag{R7b}
+\end{align}
+\begin{itemize}
+  \item \textbf{R1--R2}: nadie se mueve a su misma opinión y de cada opinión no salen más
+  personas de las que había. Cada persona se mueve a lo sumo una vez. Mover a alguien dos
+  veces ($i\to j\to k$) nunca es mejor que moverlo una vez, porque además consumiría dos
+  veces presupuesto y movimientos.
+  \item \textbf{R3}: conservación del flujo. Cada persona termina con exactamente una opinión
+  y $\sum_i q_i=n$.
+  \item \textbf{R4}: presupuesto. El recargo $ce_j$ depende de la distribución \emph{inicial}
+  ($p_j=0$), por eso se incluye en el parámetro $\hat c_{ij}$ y la restricción sigue siendo lineal.
+  \item \textbf{R5}: límite de movimientos, con los índices originales de las opiniones.
+  \item \textbf{R6--R7}: definen $\ell_k=\min(A_k,n-A_k)$. Si $b_k=1$, R7b impone
+  $\ell_k\ge A_k$ y, con R7a, $\ell_k=A_k\le n-A_k$. Si $b_k=0$, impone $\ell_k=n-A_k\le A_k$.
+  La constante $n$ hace de ``$M$ grande'' y es la menor válida, porque $|A_k-(n-A_k)|\le n$.
+  Con esto $\ell_k$ vale exactamente el mínimo en \emph{toda} solución factible, no solo en
+  la óptima.
+\end{itemize}
+
+\subsection{Función objetivo}
+\[
+  \min\ \Pol=\sum_{k=1}^{m-1}\delta_k\,\ell_k .
+\]
+
+\begin{proposicion}
+Para toda distribución final $q$, $\sum_i q_i\lvert v_i-\med(q,v)\rvert=\sum_{k}\delta_k\min(A_k,n-A_k)$.
+\end{proposicion}
+\begin{proof}
+La distancia $|v_i-M|$ de una persona a la mediana $M$ es la suma de las separaciones
+$\delta_k$ que hay entre su valor y $M$. Por eso el corte $k$ aporta $\delta_k$ por cada
+persona que lo cruza hacia la mediana. Si $M\ge v_{\sigma(k+1)}$, lo cruzan las $A_k$ personas
+de la izquierda, y como $M$ es mediana, $A_k\le n/2$, es decir, $A_k=\min(A_k,n-A_k)$. El
+caso $M\le v_{\sigma(k)}$ es simétrico. Si $n$ es par y $M$ queda estrictamente dentro del
+corte (promedio de los dos valores centrales), entonces $A_k=n/2$ y el aporte es
+$A_k(M-v_{\sigma(k)})+(n-A_k)(v_{\sigma(k+1)}-M)=\tfrac n2\delta_k$, que de nuevo es
+$\delta_k\min(A_k,n-A_k)$. Las opiniones con valores repetidos dan $\delta_k=0$ y no aportan.
+\end{proof}
+
+Así, la mediana, que no es lineal (depende de ordenar a toda la población), se reemplaza por
+una expresión exacta que solo usa sumas acumuladas y un mínimo linealizado. No se pierde
+generalidad: el resultado es el mismo para $n$ par o impar, con valores repetidos y con
+valores de opinión desordenados en el archivo.
+
+\subsection{Tipo de modelo}
+Todas las restricciones (R1--R7) y la función objetivo son \textbf{lineales}. Las variables
+$x_{ij}$ deben ser \textbf{enteras}, porque se mueven personas completas, y $b_k$ son
+\textbf{binarias}. El modelo es, entonces, un \textbf{programa lineal entero (PLE)} con
+variables binarias. Su \emph{relajación lineal} (permitir $x_{ij}\in\mathbb R_{\ge 0}$ y
+$b_k\in[0,1]$) es el programa lineal que acota cada nodo en \emph{Branch and Bound}. Además,
+$q$, $A$ y $\ell$ quedan enteras automáticamente cuando $x$ y $b$ lo son, así que podrían
+declararse continuas sin cambiar el óptimo. Escrito así sería un \textbf{programa entero
+mixto (PLEM)}, y esa es la forma en que lo tratan los solvers MIP (COIN-BC, HiGHS). El tamaño
+del modelo depende solo de $m$: tiene $m^2+4m-1$ variables y $8m$ restricciones
+\emph{agrupadas}. El número de personas $n$ solo agranda los dominios y los coeficientes.
+
+%=====================================================================
+\section{Detalles de implementación}
+%=====================================================================
+\paragraph{Modelo en MiniZinc (\texttt{Proyecto.mzn}).} Sigue la notación anterior: cada
+restricción R1--R7 aparece comentada con su número. El orden $\sigma$ se calcula con
+\texttt{sort\_by} sobre los valores, de modo que el modelo funciona aunque el archivo traiga
+las opiniones desordenadas. Los movimientos sí usan los índices originales. Las asserts
+rechazan datos inconsistentes ($\sum p_i\neq n$, diagonal de costos distinta de cero).
+
+\paragraph{Aritmética exacta.} Los costos de la entrada son reales, y el factor
+$(1+p_i/n)$ introduce fracciones como $1/3$. El conversor (\texttt{convertir\_mpl.py}) lee
+cada número como fracción exacta, calcula $\hat c_{ij}$ y multiplica todos los costos y $ct$
+por el mínimo común múltiplo de sus denominadores (\texttt{escala\_costos}). Lo mismo hace
+con los valores de opinión (\texttt{escala\_opiniones}). Así el modelo trabaja con enteros
+sin errores de redondeo: un costo que iguala exactamente a $ct$ sigue siendo factible, y la
+polarización óptima se reporta sin error. La salida trae los valores escalados y su escala,
+y la interfaz los divide de nuevo. Limitación: Gecode usa enteros de 32 bits, así que
+$ct\cdot$\texttt{escala\_costos} debe quedar por debajo de $2^{31}$. En la instancia de prueba
+más grande ($n=5000$) el valor es $9.75\times10^8$.
+
+\paragraph{Interfaz gráfica (\texttt{ProyectoGUIFuentes/interfaz.py}).} Está hecha con
+Tkinter, que viene con Python, así que no requiere instalar nada más. Permite:
+\begin{itemize}
+  \item cargar un archivo \texttt{.mpl}, o configurar la entrada a mano en tablas
+  editables para $p$, $v$, $ce$ y la matriz $c$, con $m$ ajustable, y guardarla como
+  \texttt{.mpl};
+  \item validar la entrada con las reglas de la sección 3.1 del enunciado e indicar el error
+  concreto;
+  \item con el botón \emph{Ejecutar modelo}: crear \texttt{DatosProyecto.dzn}, ejecutar
+  \texttt{Proyecto.mzn} con el solver y el límite de tiempo elegidos (en un hilo aparte para
+  que la ventana no se congele) y desplegar la solución;
+  \item mostrar el estado (óptimo probado o no), la polarización inicial y final, la mediana,
+  barras de uso del presupuesto y de los movimientos, la matriz $x$, la lista de esfuerzos con
+  su costo y un gráfico de la distribución inicial frente a la final;
+  \item mostrar el \textbf{cumplimiento de cada restricción}, verificado de forma
+  independiente en Python con aritmética exacta (\texttt{verificacion.py}). Este módulo
+  recalcula la polarización con la mediana, sin usar la reformulación por cortes, y la
+  compara con la que reporta el modelo.
+\end{itemize}
+
+\IfFileExists{figuras/interfaz.png}{%
+\begin{figure}[H]\centering
+\includegraphics[width=\linewidth]{figuras/interfaz.png}
+\caption{Interfaz gráfica después de resolver la instancia de la sección 2.4.}
+\end{figure}}{\pendiente{tomar una captura de la interfaz después de ejecutar el ejemplo y
+guardarla como \texttt{Informe/figuras/interfaz.png}; se incluye sola al recompilar.}}
+
+\paragraph{Herramientas de prueba.} \texttt{ejecutar\_pruebas.py} corre el modelo sobre una
+carpeta de instancias con uno o varios solvers y verifica cada solución. Luego genera las
+tablas (CSV, Markdown y \LaTeX) que se usan en este informe. \texttt{generar\_instancias.py}
+crea de forma reproducible (semillas fijas) la batería de prueba y las cinco instancias
+propias. \texttt{referencia\_milp.py} resuelve la misma formulación con un solver
+independiente (HiGHS, a través de SciPy) y la compara con una enumeración exhaustiva.
+
+%=====================================================================
+\section{Branch and Bound}\label{sec:bnb}
+%=====================================================================
+\emph{Branch and Bound} (ramificación y acotamiento) resuelve un problema entero explorando un
+árbol de subproblemas:
+\begin{itemize}
+  \item \textbf{Acotar.} En cada nodo se resuelve la \emph{relajación lineal}, el mismo
+  problema sin exigir integralidad. Su valor $z_{LP}$ es una cota inferior de cualquier
+  solución entera de ese subárbol.
+  \item \textbf{Ramificar.} Si la solución de la relajación tiene una variable entera con
+  valor fraccionario $x^*$, se crean dos hijos: uno con $x\le\lfloor x^*\rfloor$ y otro con
+  $x\ge\lceil x^*\rceil$. Esto elimina la solución fraccionaria sin perder ninguna entera.
+  \item \textbf{Podar.} Un nodo se cierra cuando su relajación es infactible, cuando su
+  solución es entera (pasa a ser la \emph{incumbente} si mejora a la actual) o cuando
+  $z_{LP}\ge$ valor de la incumbente, porque ese subárbol no puede mejorarla.
+\end{itemize}
+Para ilustrar el mecanismo se implementó un B\&B didáctico. Usa la relajación de la
+formulación de la sección~\ref{sec:modelo}, recorrido en profundidad (primero la rama
+$\le$) y ramificación sobre la variable más fraccionaria. En las figuras, los nodos se
+numeran en el orden en que se exploran; azul: ramificado, verde: solución entera
+(incumbente), naranja: podado por cota, rojo: infactible.
+
+\subsection{Ejemplo pequeño, paso a paso}\label{sec:bnb-peq}
+La instancia es la de la sección 2.2 completada: $n=10$, $m=3$, $p=(8,0,2)$, $v=(0,0.5,1)$,
+$ce=(0,0,0)$, $c=\begin{psmallmatrix}0&3&5\\2&0&3\\4&3&0\end{psmallmatrix}$, $ct=9$ y
+$maxM=4$. Los costos unitarios son $\hat c_{12}=5.4$, $\hat c_{13}=9$, $\hat c_{31}=4.8$ y
+$\hat c_{32}=3.6$. Como $p_2=0$, de la opinión 2 no sale nadie. Hay dos cortes, ambos con
+$\delta=0.5$. La polarización inicial es $2$: dos personas a distancia 1 de la mediana 0.
+
+\begin{figure}[H]\centering
+\input{figuras/arbol_ejemplo22.tex}
+\caption{Árbol de Branch and Bound del ejemplo pequeño (7 nodos).}\label{fig:arbol22}
+\end{figure}
+
+\begin{enumerate}
+  \item \textbf{N1 (raíz).} La relajación da $z_{LP}=0$ con $x_{31}=1.875$ y
+  $b_1=b_2\approx0.01$. Con $b_k$ fraccionario, las restricciones R7b se relajan tanto que
+  permiten $\ell_k=0$. Es la debilidad típica de las formulaciones con ``$M$ grande'': la
+  cota de la raíz es trivial. El LP gasta todo el presupuesto en $x_{31}$
+  ($1.875\cdot4.8=9$). Se ramifica sobre $x_{31}$.
+  \item \textbf{N2} ($x_{31}\le1$). Sigue $z_{LP}=0$, ahora con $b_1=0.1$. Se ramifica sobre
+  $b_1$, es decir, se decide de qué lado del corte 1 queda la mediana.
+  \item \textbf{N3} ($b_1=0$: la mediana está en la opinión 1). Ahora $\ell_1=n-A_1$ y la cota
+  sube a $z_{LP}=0.5$: con a lo sumo una persona movida de la opinión 3, al menos una
+  persona queda fuera de la opinión 1. Se ramifica sobre $b_2$.
+  \item \textbf{N4} ($b_2=0$). La solución es entera: $x_{31}=1$ y $x_{32}=1$, población
+  final $(9,1,0)$, costo $4.8+3.6=8.4\le9$, 3 movimientos $\le4$ y $\Pol=0.5$. Es la
+  \textbf{primera incumbente}.
+  \item \textbf{N5} ($b_2=1$). Exigiría $A_2\le5$, es decir, sacar al menos 3 personas de las
+  opiniones 1 y 2 hacia la 3, a un costo de $3\cdot9>9$. Es infactible.
+  \item \textbf{N6} ($b_1=1$). Exigiría $A_1\le5$: sacar al menos 3 personas de la opinión 1
+  cuesta como mínimo $3\cdot5.4>9$. Es infactible.
+  \item \textbf{N7} ($x_{31}\ge2$). Cuesta $2\cdot4.8=9.6>9$. Es infactible.
+\end{enumerate}
+Con todos los nodos cerrados queda \textbf{probado} que $0.5$ es el óptimo. Las dos decisiones
+estructurales del árbol son: cuántas personas mover ($x_{31}$) y en qué lado de cada corte queda
+la mediana ($b_k$). Una vez fijadas las $b_k$, la relajación coincide con el problema entero.
+
+\subsection{Instancia de la sección 2.4}
+La Figura~\ref{fig:arbol24} muestra el mismo procedimiento sobre la instancia del enunciado.
+Se generan \textbf{23 nodos}: 11 ramificados, 1 incumbente, 4 podados por cota y 7
+infactibles.
+
+\begin{sidewaysfigure}\centering
+\begin{adjustbox}{max width=\linewidth, max totalheight=.85\textwidth}
+\input{figuras/arbol_ejemplo24.tex}
+\end{adjustbox}
+\caption{Árbol de Branch and Bound de la instancia de la sección 2.4 (23 nodos, numerados en
+orden de exploración).}\label{fig:arbol24}
+\end{sidewaysfigure}
+
+\begin{itemize}
+  \item La raíz vuelve a tener $z_{LP}=0$. El B\&B ramifica primero sobre $x_{41}$ (cuántas
+  personas de la opinión 4 pasan a la 1) y llega rápido a la solución entera \textbf{N4}
+  ($x_{21}=4$, $x_{41}=2$, $x_{42}=2$, $\Pol=0.5$), que es la solución S4.
+  \item A partir de ahí la cota trabaja. \textbf{N5} ($z_{LP}=1.4375$), \textbf{N8} ($0.75$) y
+  \textbf{N21} ($1$) se podan sin explorarlos porque no pueden bajar de $0.5$.
+  \item La rama \textbf{N10--N16} es la más interesante. Su relajación vale $0.25<0.5$, así
+  que hay que explorarla. Corresponde exactamente a intentar la distribución $(19,1,0,0,0)$ de
+  la sección 2. El B\&B confirma que es infactible (N15--N18) o que no mejora la incumbente
+  (N14, $z_{LP}=0.5$). Así reproduce, de forma automática, el argumento de optimalidad hecho
+  a mano.
+\end{itemize}
+
+\subsection{Branch and Bound en los solvers de MiniZinc}
+\textbf{Gecode} (solver de restricciones) no usa relajaciones lineales. Recorre el árbol en
+profundidad: en cada nodo \emph{propaga} las restricciones, reduciendo los dominios de las
+variables, y luego \emph{ramifica} asignando valores. Cada vez que encuentra una solución con
+polarización $P^*$, agrega la restricción $\Pol<P^*$ (ese es el ``bound''), y todos los
+subárboles que no pueden cumplirla fallan por propagación. En la salida de MiniZinc esto se
+ve como una secuencia de soluciones cada vez mejores. El árbol termina cuando no queda
+ningún nodo abierto, y entonces el estado es \texttt{OPTIMAL\_SOLUTION}. \textbf{COIN-BC} y
+\textbf{HiGHS} (solvers MIP) aplican el B\&B con relajación lineal descrito arriba, mejorado
+con planos de corte y heurísticas.
+
+\IfFileExists{figuras/gist_ejemplo24.png}{%
+\begin{figure}[H]\centering
+\includegraphics[width=.9\linewidth]{figuras/gist_ejemplo24.png}
+\caption{Árbol de búsqueda de Gecode (visualizador Gist de MiniZinc) para la instancia de la
+sección 2.4. Círculos azules: nodos de ramificación; cuadros rojos: fallos (podas por
+propagación o por la cota); rombos verdes: soluciones; triángulos: subárboles
+colapsados.}
+\end{figure}}{\pendiente{generar \texttt{DatosProyecto.dzn} desde \texttt{DatosProyecto/EjemploEnunciado.mpl} (con
+\texttt{convertir\_mpl.py} o con el botón de la interfaz), abrir \texttt{Proyecto.mzn} y ese \texttt{.dzn} en el
+MiniZinc IDE, elegir el solver \emph{Gecode Gist}, ejecutar, expandir el árbol
+(\emph{Node $\rightarrow$ Expand all}) y guardar la captura como
+\texttt{Informe/figuras/gist\_ejemplo24.png}.}}
+
+\IfFileExists{figuras/gist_grande.png}{%
+\begin{figure}[H]\centering
+\includegraphics[width=.9\linewidth]{figuras/gist_grande.png}
+\caption{Árbol de Gecode Gist para una instancia mayor (\texttt{Polarizada\_n50\_m5}). Al
+crecer $n$ y $m$, la mayoría de los subárboles se cierran por la cota antes de llegar a las
+hojas.}
+\end{figure}}{\pendiente{repetir con \texttt{DatosProyecto/Polarizada\_n50\_m5.mpl} (convertirla a
+\texttt{.dzn} con \texttt{convertir\_mpl.py}) y guardar \texttt{Informe/figuras/gist\_grande.png};
+describir en una frase cuántos nodos, fallos y soluciones muestra Gist (barra de estado).}}
+
+%=====================================================================
+\section{Pruebas}
+%=====================================================================
+\subsection{Batería de instancias}
+\begin{itemize}
+  \item \textbf{Instancias del enunciado}: \texttt{EjemploEnunciado} (sección 2.4) y
+  \texttt{Ejemplo22\_adaptado} (sección 2.2, completada con $v$ y $ce$).
+  \item \textbf{Uniforme} ($n\in\{20,\dots,5000\}$, $m\in\{3,\dots,40\}$): personas
+  repartidas al azar y costos que crecen con la distancia $|i-j|$.
+  \item \textbf{Polarizada}, mismos tamaños: dos bandos casi iguales en los extremos, que
+  es el caso que motiva el problema.
+  \item \textbf{Desordenada} ($m=6,12,25$): valores de opinión desordenados y repetidos y
+  varias opiniones vacías (activan $ce_j$).
+  \item \textbf{Propias (\texttt{MisInstancias})}: cinco retos para otros proyectos.
+  \emph{1}: valores desordenados y repetidos, una trampa para modelos que asumen $v$
+  ordenado. \emph{2}: población bipolar con el centro vacío y caro. \emph{3}: muchas
+  opiniones vacías y costos con dos decimales. \emph{4}: $n=1500$, $m=30$, costos
+  asimétricos, presupuesto y movimientos activos a la vez. \emph{5}: presupuesto holgado
+  pero $maxM$ ajustado, así que la restricción activa es la de movimientos. Cada una trae su
+  salida esperada en un archivo \texttt{.txt}.
+\end{itemize}
+\pendiente{agregar a \texttt{DatosProyecto} las instancias publicadas en el Campus
+(\texttt{MinPol*.mpl}) con sus salidas y volver a ejecutar las pruebas; las tablas se
+actualizan solas.}
+
+\subsection{Validación de la formulación}
+\begin{enumerate}
+  \item \textbf{Contra enumeración exhaustiva.} En 150 instancias aleatorias pequeñas
+  ($n\le6$, $m\le3$; con $n$ par e impar, valores repetidos y desordenados) el óptimo de la
+  formulación coincide exactamente con el que se obtiene enumerando todas las matrices $x$
+  posibles y calculando $\Pol$ con la mediana directamente
+  (\texttt{referencia\_milp.py -{}-aleatorias}).
+  \item \textbf{Contra un solver independiente.} Cada instancia se resolvió también con
+  HiGHS fuera de MiniZinc. Los óptimos de la Tabla~\ref{tab:ref} son las salidas esperadas
+  con las que se comparan las ejecuciones de \texttt{Proyecto.mzn}.
+  \item \textbf{Verificación de cada solución.} Toda solución que devuelve MiniZinc, en la
+  interfaz o en las pruebas, se comprueba con \texttt{verificacion.py}: R1--R5 y la
+  polarización recalculada por la definición.
+\end{enumerate}
+
+\begin{small}\setlength{\tabcolsep}{3pt}
+\begin{longtable}{lrrrrrrrr}
+\caption{Óptimo de referencia de cada instancia (HiGHS sobre la misma formulación). Todas con
+optimalidad probada.}\label{tab:ref}\\
+\toprule
+Instancia & $n$ & $m$ & $\Pol$ inicial & $\Pol$ óptima & Red.\,\% & Costo/$ct$ & Movs/$maxM$ & $t$ (s)\\\midrule
+\endfirsthead
+\toprule
+Instancia & $n$ & $m$ & $\Pol$ inicial & $\Pol$ óptima & Red.\,\% & Costo/$ct$ & Movs/$maxM$ & $t$ (s)\\\midrule
+\endhead
+\tablainput{tabla_referencia.tex}
+\bottomrule
+\end{longtable}
+\end{small}
+
+\subsection{Resultados de \texttt{Proyecto.mzn} en MiniZinc}
+Cada instancia se ejecutó con cuatro solvers de MiniZinc~2.11: Gecode~6.6 (CP, búsqueda
+con propagación), OR-Tools CP-SAT (CP con aprendizaje de cláusulas y relajación lineal) y los
+MIP COIN-BC e HiGHS. El límite fue de 120\,s por ejecución, en un equipo con un AMD Ryzen~5~3600 (6 núcleos, 12 hilos) y Windows~11. CP-SAT, que
+usa todos los hilos, se ejecutó solo; Gecode, COIN-BC y HiGHS, que usan un hilo cada uno, se
+ejecutaron en paralelo. La Tabla~\ref{tab:mzn} resume la polarización y el tiempo; el
+detalle completo (estado, costo, movimientos, nodos, fallas y verificación) está en
+\texttt{Resultados/resultados.csv} y \texttt{resultados.md}.
+
+\IfFileExists{tabla_solvers.tex}{%
+\input{tabla_solvers_cab.tex}
+\begin{scriptsize}\setlength{\tabcolsep}{2.5pt}
+\begin{longtable}{lrrr*{4}{rr}}
+\caption{Polarización obtenida por \texttt{Proyecto.mzn} y tiempo en segundos con cada solver.
+``Óptimo'' es la referencia de la Tabla~\ref{tab:ref}. $^\dagger$:~se alcanzó el límite de
+120\,s y la solución es factible pero no se probó su optimalidad. En \textbf{negrita}, los
+valores que no alcanzan el óptimo. ``--'': sin solución dentro del límite. Todas las
+soluciones devueltas pasaron la verificación independiente.}\label{tab:mzn}\\
+\toprule \cabeceraSolvers\midrule
+\endfirsthead
+\toprule \cabeceraSolvers\midrule
+\endhead
+\tablainput{tabla_solvers.tex}
+\bottomrule
+\end{longtable}
+\end{scriptsize}}{\pendiente{ejecutar
+\texttt{python ProyectoGUIFuentes/ejecutar\_pruebas.py DatosProyecto MisInstancias -{}-solvers gecode cbc -{}-limite 120 -{}-referencias DatosProyecto/referencias\_highs.csv MisInstancias/referencias\_highs.csv}
+y luego \texttt{python Informe/graficas.py}; al recompilar aparecen aquí la tabla y la
+gráfica de tiempos.}}
+
+\IfFileExists{figuras/tiempos_solvers.png}{%
+\begin{figure}[H]\centering
+\includegraphics[width=.85\linewidth]{figuras/tiempos_solvers.png}
+\caption{Tiempo de solución frente al tamaño $n\cdot m^2$, un panel por solver (mismos
+ejes). Los marcadores vacíos indican que se alcanzó el límite de 120\,s (línea punteada)
+sin probar la optimalidad.}\label{fig:tiempos}
+\end{figure}}{}
+
+%=====================================================================
+\section{Análisis de resultados}
+%=====================================================================
+\begin{figure}[H]\centering
+\includegraphics[width=.78\linewidth]{figuras/reduccion_polarizacion.png}
+\caption{Reducción porcentual de la polarización en el óptimo, por instancia.}\label{fig:red}
+\end{figure}
+
+\paragraph{Optimalidad.} El modelo es \emph{exacto}: la proposición de la
+sección~\ref{sec:modelo} muestra que la función objetivo coincide con la definición de
+polarización, y la linealización del mínimo no es una aproximación. Todo óptimo que prueba
+el solver es, por tanto, el óptimo del problema. Lo confirman las 150 instancias comparadas
+con enumeración exhaustiva y la coincidencia con el solver independiente en las 26
+instancias. Cuando un solver se detiene por el límite de tiempo, la solución sigue siendo
+factible (lo comprueba \texttt{verificacion.py}), pero la interfaz y la tabla la marcan como
+\emph{no probada}.
+
+\paragraph{Naturaleza de los datos.} La Figura~\ref{fig:red} muestra tres grupos. Las
+instancias \emph{polarizadas} reducen la polarización en torno al 30\,\% con el mismo
+presupuesto relativo. En ellas mover personas de un bando hacia la mediana rinde mucho,
+porque cada persona movida acorta distancias grandes. Las \emph{uniformes} solo bajan entre el
+15 y el 20\,\%: la población ya está cerca de la mediana y cada peso gastado rinde menos.
+Las instancias con muchas personas cerca de la mediana y un grupo pequeño lejos (ejemplos
+del enunciado, \texttt{Desordenada\_n30\_m6} y \texttt{Desordenada\_n3000\_m25}) pueden reducirse entre el 75 y el 87\,\%, porque basta
+mover a ese grupo pequeño. En casi todas las instancias el presupuesto queda prácticamente
+agotado ($\text{costo}\approx ct$), así que $ct$ es la restricción activa. En
+\texttt{MiInstancia5} la activa es $maxM$ (350/350 con solo el 4\,\% del presupuesto), y en
+\texttt{MiInstancia4} lo son ambas. Esto confirma que el modelo maneja correctamente las dos
+restricciones.
+
+\paragraph{Eficiencia.} El modelo tiene $O(m^2)$ variables y $O(m)$ restricciones
+agrupadas, independientes de $n$. Por eso HiGHS, ejecutado fuera de MiniZinc y sin
+tolerancia de optimalidad, resuelve 25 de las 26 instancias en menos de 30\,s; solo
+\texttt{Uniforme\_n5000\_m40} ($n=5000$, $m=40$) necesita unos dos minutos
+(Tabla~\ref{tab:ref}). La cota de la raíz es débil ($z_{LP}=0$ por el ``$M$ grande''), así
+que el trabajo del B\&B consiste en fijar de qué lado de cada corte queda la mediana. Con
+$m-1$ binarias, eso es lo que domina el árbol.
+
+\paragraph{Comparación de solvers.} La Tabla~\ref{tab:mzn} y la Figura~\ref{fig:tiempos}
+muestran una diferencia clara entre las dos familias.
+\begin{itemize}
+  \item \textbf{HiGHS} es el mejor: prueba el óptimo en 25 de 26 instancias. En la restante
+  (\texttt{Uniforme\_n5000\_m40}) llega al valor óptimo, pero no alcanza a probarlo en
+  120\,s.
+  \item \textbf{COIN-BC} prueba 23. Falla en las uniformes con $n=500$, $2000$ y $5000$, y aun
+  así queda a lo sumo a 0.4\,\% del óptimo.
+  \item \textbf{CP-SAT} prueba 11. Siempre entrega una solución, que coincide con el óptimo en
+  13 instancias. En las grandes puede quedar lejos (hasta casi cuatro veces el óptimo en
+  \texttt{Desordenada\_n3000\_m25}).
+  \item \textbf{Gecode} prueba solo 7, todas con $n\le50$. Desde $n=60$ se detiene por el
+  límite, y en \texttt{Uniforme\_n1000\_m20} no encuentra ninguna solución.
+\end{itemize}
+La causa es la forma de podar. Gecode solo propaga las restricciones sobre dominios
+$0..n$, que crecen con $n$, y sin relajación lineal no tiene una buena cota inferior: en
+\texttt{Uniforme\_n200\_m10} explora 60.9 millones de nodos sin terminar, mientras COIN-BC
+prueba el óptimo con 464 nodos y HiGHS con uno, ambos en menos de un segundo. En el ejemplo
+del enunciado la diferencia casi no se nota (32 nodos de Gecode frente a 0 y 1 de los MIP).
+Para instancias grandes de MinPol conviene entonces un solver MIP; Gecode sirve para
+instancias pequeñas y para visualizar el árbol de búsqueda.
+
+\paragraph{Bondades y falencias del modelo.}
+\begin{itemize}
+  \item[+] Es exacto, lineal y genérico: no supone valores ordenados, $n$ impar ni opiniones
+  no vacías, y la aritmética racional evita errores de redondeo en el presupuesto.
+  \item[+] Su tamaño depende de $m$ y no de $n$, y la estructura de flujo (R2--R3) es la de
+  un problema de transporte, que las relajaciones lineales describen bien.
+  \item[--] La linealización del mínimo con ``$M$ grande'' da cotas de raíz débiles. Una
+  alternativa sería enumerar la opinión mediana con binarias (una por opinión), lo que da
+  relajaciones más fuertes pero agrega restricciones.
+  \item[--] Los solvers de restricciones como Gecode no aprovechan la relajación lineal. Con
+  dominios de tamaño $n$, el árbol de búsqueda crece mucho y probar la optimalidad en
+  instancias grandes puede no ser posible dentro del límite de tiempo.
+  \item[--] El escalado exacto puede producir enteros grandes (más de $2^{31}$) si $n$, $ct$
+  y la precisión decimal son muy grandes. En ese caso conviene usar un solver MIP.
+\end{itemize}
+
+%=====================================================================
+\section{Conclusiones}
+%=====================================================================
+\begin{itemize}
+  \item MinPol se puede modelar \textbf{exactamente} como un programa lineal entero. La clave
+  es reescribir la distancia a la mediana como la suma, sobre cada corte entre opiniones
+  consecutivas, de su longitud por el tamaño del lado menor. Así desaparece la mediana (no
+  lineal) y queda solo un mínimo, que se linealiza con una binaria por corte.
+  \item La solución óptima del ejemplo del enunciado tiene polarización $0.5$. Se probó de
+  tres formas independientes: a mano, con el árbol de B\&B y con los solvers. Además, la
+  solución del ejemplo 2.2 que propone el enunciado no es factible con la fórmula completa de
+  costos.
+  \item El árbol de B\&B muestra que la parte difícil del problema no es cuántas personas
+  mover, sino \emph{de qué lado de cada corte queda la mediana}. Fijado eso, la relajación
+  lineal se vuelve casi exacta. También muestra el costo de una ``$M$ grande'': cota cero en
+  la raíz y más nodos.
+  \item En las pruebas el presupuesto es casi siempre la restricción activa, y una población
+  polarizada se puede despolarizar más (en proporción) que una uniforme con el mismo esfuerzo
+  relativo. El efecto es mayor cuando la polarización la causa un grupo pequeño y alejado.
+  \item Como el tamaño del modelo depende de $m$ y no de $n$, el problema escala bien en
+  número de personas con solvers basados en relajación lineal.
+  \item La interfaz cumple el flujo pedido (entrada, \texttt{DatosProyecto.dzn}, ejecución y
+  resultados) y además permite comprobar el cumplimiento de cada restricción con una
+  verificación independiente del modelo.
+\end{itemize}
+
+\end{document}

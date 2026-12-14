@@ -1,0 +1,16 @@
+\begin{forest} bnb
+[{\textbf{N1}\\ $z_{LP}=0$\\ \scriptsize ramifica $x_{31}=1.875$}, rama
+  [{\textbf{N2}\\ $z_{LP}=0$\\ \scriptsize ramifica $b_{1}=0.1$}, rama, edge label={node[midway,fill=white,font=\scriptsize,inner sep=1pt]{$x_{31}\le1$}}
+    [{\textbf{N3}\\ $z_{LP}=0.5$\\ \scriptsize ramifica $b_{2}=0.1$}, rama, edge label={node[midway,fill=white,font=\scriptsize,inner sep=1pt]{$b_{1}\le0$}}
+      [{\textbf{N4}\\ $z_{LP}=0.5$\\ \scriptsize entera $\Rightarrow$ incumbente}, entera, edge label={node[midway,fill=white,font=\scriptsize,inner sep=1pt]{$b_{2}\le0$}}
+      ]
+      [{\textbf{N5}\\ \scriptsize infactible}, infac, edge label={node[midway,fill=white,font=\scriptsize,inner sep=1pt]{$b_{2}\ge1$}}
+      ]
+    ]
+    [{\textbf{N6}\\ \scriptsize infactible}, infac, edge label={node[midway,fill=white,font=\scriptsize,inner sep=1pt]{$b_{1}\ge1$}}
+    ]
+  ]
+  [{\textbf{N7}\\ \scriptsize infactible}, infac, edge label={node[midway,fill=white,font=\scriptsize,inner sep=1pt]{$x_{31}\ge2$}}
+  ]
+]
+\end{forest}

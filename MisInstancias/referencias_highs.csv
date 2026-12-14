@@ -1,0 +1,6 @@
+instancia,polarizacion_optima,polarizacion_inicial,costo,movimientos,ct,maxM,tiempo_highs_s
+MiInstancia1_desordenada,9.15,18.9,74.57,26,75,90,0.081
+MiInstancia2_bipolar,62.9,90.7,259.42775,278,260,420,0.375
+MiInstancia3_vacios,25.7683,37.7699,140.698133,156,140.75,260,0.064
+MiInstancia4_grande,213.1411,316.588,2399.3749,3000,2400,3000,9.767
+MiInstancia5_movimientos,123.321,146.666,184.5525,350,5000,350,0.128

@@ -1,0 +1,38 @@
+Polarización óptima esperada: 123.321
+Estado: óptimo probado (solver MILP HiGHS sobre la misma formulación de Proyecto.mzn)
+Instancia: n = 400, m = 16, ct = 5000, maxM = 350
+Polarización inicial: 146.666 (mediana inicial 0.5)
+Mediana final: 0.5
+Costo de la solución: 184.5525 de 5000
+Movimientos: 350 de 350
+Población inicial: [50, 50, 50, 10, 10, 10, 10, 10, 10, 10, 10, 10, 10, 50, 50, 50]
+Población final:   [10, 90, 0, 0, 70, 0, 10, 20, 20, 10, 0, 70, 0, 0, 100, 0]
+
+Una solución óptima (puede haber otras con la misma polarización).
+Cambios x[i][j] > 0, opiniones numeradas desde 1:
+  op1 -> op2: 40 personas (costo 27.45, movimientos 40)
+  op3 -> op5: 50 personas (costo 60.75, movimientos 100)
+  op4 -> op5: 10 personas (costo 3.075, movimientos 10)
+  op6 -> op8: 10 personas (costo 10.5575, movimientos 20)
+  op11 -> op9: 10 personas (costo 9.43, movimientos 20)
+  op13 -> op12: 10 personas (costo 5.2275, movimientos 10)
+  op14 -> op12: 50 personas (costo 35.4375, movimientos 100)
+  op16 -> op15: 50 personas (costo 32.625, movimientos 50)
+
+Matriz x completa (fila = origen, columna = destino):
+  0,40,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,50,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,10,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,10,0,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,0,10,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,10,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,50,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,50,0

@@ -1,0 +1,29 @@
+Polarización óptima esperada: 25.7683
+Estado: óptimo probado (solver MILP HiGHS sobre la misma formulación de Proyecto.mzn)
+Instancia: n = 150, m = 14, ct = 140.75, maxM = 260
+Polarización inicial: 37.7699 (mediana inicial 0.4615)
+Mediana final: 0.4615
+Costo de la solución: 140.698133 de 140.75
+Movimientos: 156 de 260
+Población inicial: [0, 31, 0, 0, 22, 0, 40, 0, 0, 0, 25, 0, 32, 0]
+Población final:   [0, 31, 0, 0, 22, 0, 66, 0, 0, 0, 25, 0, 6, 0]
+
+Una solución óptima (puede haber otras con la misma polarización).
+Cambios x[i][j] > 0, opiniones numeradas desde 1:
+  op13 -> op7: 26 personas (costo 140.698133, movimientos 156)
+
+Matriz x completa (fila = origen, columna = destino):
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0
+  0,0,0,0,0,0,26,0,0,0,0,0,0,0
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0
